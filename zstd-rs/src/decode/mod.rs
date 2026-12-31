@@ -63,6 +63,7 @@ impl Decompressor {
 
     /// Decodes every frame in `src` (skipping skippable frames), appending to `out`.
     /// Fails with `OutputLimit` before `out` would grow past `max_output` bytes in total.
+    /// A frame that states its length is decoded into room taken once.
     /// Returns the number of bytes appended. Like the reference, empty input is zero frames.
     pub fn decompress(&mut self, src: &[u8], dict: Option<&DecoderDictionary>, max_output: usize, out: &mut Vec<u8>) -> Result<usize> {
         self.decompress_format(FrameFormat::Standard, src, dict, max_output, out)
@@ -138,7 +139,9 @@ impl Decompressor {
             if cs > room {
                 return Err(Error::OutputLimit);
             }
-            out.reserve(cs as usize);
+            // The slack with it: room for the content alone is outgrown at the
+            // `resize` below, which doubles it.
+            out.reserve(cs as usize + execute::SLACK);
         }
         self.st.reset(dict);
         let frame_start = out.len();
