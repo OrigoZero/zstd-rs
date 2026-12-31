@@ -86,6 +86,22 @@ fn multiple_and_skippable_frames() {
     assert_eq!(ours(&stream, None, want.len()), want);
 }
 
+/// A frame that states its length is decoded into room for it and a few spare
+/// bytes, taken once: the output of a large one never stands in memory twice.
+#[test]
+fn a_frame_that_states_its_length_takes_its_room_once() {
+    for len in [1usize, 1_000, 100_000, 5_000_000] {
+        let data: Vec<u8> = (0..len).map(|i| (i % 251) as u8 ^ (i >> 9) as u8).collect();
+        for level in [1, 3, 19] {
+            let frame = c_compress(&data, level, true, None);
+            let mut out = Vec::new();
+            Decompressor::new().decompress(&frame, None, len, &mut out).unwrap();
+            assert_eq!(out, data, "{len} bytes at level {level}");
+            assert!(out.capacity() <= len + 64, "{len} bytes at level {level} stand in room for {}", out.capacity());
+        }
+    }
+}
+
 #[test]
 fn output_limit_is_enforced() {
     let data = common::runs(100_000, 9);
